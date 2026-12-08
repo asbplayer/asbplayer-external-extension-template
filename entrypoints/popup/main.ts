@@ -32,8 +32,17 @@ const mineSubtitleButton = document.querySelector<HTMLButtonElement>('#mine-subt
 const seekButton = document.querySelector<HTMLButtonElement>('#seek-timestamp')!;
 const loadSubtitlesButton = document.querySelector<HTMLButtonElement>('#load-subtitles')!;
 const getSubtitlesButton = document.querySelector<HTMLButtonElement>('#get-subtitles')!;
+const getMiningHistoryButton = document.querySelector<HTMLButtonElement>('#get-mining-history')!;
+const clientInfoButton = document.querySelector<HTMLButtonElement>('#client-info')!;
 
-const commandButtons = [getBoundMediaButton, mineSubtitleButton, seekButton, loadSubtitlesButton, getSubtitlesButton];
+const commandButtons = [
+    getBoundMediaButton,
+    mineSubtitleButton,
+    seekButton,
+    loadSubtitlesButton,
+    getSubtitlesButton,
+    getMiningHistoryButton,
+];
 
 let connection: ExternalConnection | undefined;
 let approvalState: ApprovalState = 'pending';
@@ -47,12 +56,12 @@ function log(message: string) {
 }
 
 function setStatus() {
-    if (connection === undefined) {
+    if (approvalState === 'denied') {
+        statusSpan.textContent = 'Denied';
+    } else if (connection === undefined) {
         statusSpan.textContent = 'Not connected';
     } else if (approvalState === 'approved') {
         statusSpan.textContent = 'Approved';
-    } else if (approvalState === 'denied') {
-        statusSpan.textContent = 'Denied';
     } else {
         statusSpan.textContent = 'Awaiting approval...';
     }
@@ -60,6 +69,9 @@ function setStatus() {
     for (const button of commandButtons) {
         button.disabled = connection === undefined || approvalState !== 'approved';
     }
+
+    // `client-info` is a protocol probe, so it works before approval while the port is open.
+    clientInfoButton.disabled = connection === undefined;
 }
 
 function formatError(error: JsonRpcError) {
@@ -77,12 +89,8 @@ function applyApprovalState(state: ApprovalState) {
         stopPolling();
 
         if (previous !== 'approved') {
-            log('Approved! Commands are now dispatched.');
-            void getBoundMedia().then((media) => {
-                if (media !== undefined) {
-                    log('Dispatch verified.');
-                }
-            });
+            log('Approved. Commands can now be sent.');
+            void getBoundMedia();
         }
 
         return;
@@ -108,10 +116,17 @@ async function sendInitialize() {
         return;
     }
 
-    const response = await active.request('initialize', {
-        name: selfName,
-        version: chrome.runtime.getManifest().version,
-    });
+    let response: JsonRpcResponse<MethodResults['initialize']> | undefined;
+
+    try {
+        response = await active.request('initialize', {
+            name: selfName,
+            version: chrome.runtime.getManifest().version,
+        });
+    } catch (error) {
+        log(`initialize failed to send: ${error instanceof Error ? error.message : String(error)}`);
+        return;
+    }
 
     if (active !== connection) {
         return;
@@ -138,7 +153,14 @@ async function pollApprovalState() {
         return;
     }
 
-    const response = await active.request('approval-state', {});
+    let response: JsonRpcResponse<MethodResults['approval-state']> | undefined;
+
+    try {
+        response = await active.request('approval-state', {});
+    } catch (error) {
+        log(`approval-state failed to send: ${error instanceof Error ? error.message : String(error)}`);
+        return;
+    }
 
     if (active !== connection) {
         return;
@@ -249,11 +271,15 @@ function connect() {
             return;
         }
 
-        log('Disconnected from asbplayer.');
+        // Denial already logs why asbplayer closed the port.
+        if (approvalState !== 'denied') {
+            log('Disconnected from asbplayer.');
+        }
+
         teardown();
     });
 
-    // Greet asbplayer; the response reflects the current approval state. If pending, start
+    // Greet asbplayer. The response reflects the current approval state. If pending, start
     // polling `approval-state` until the user makes a decision.
     log(`Sent initialize as "${selfName}" to extension ${asbplayerExtensionId}.`);
     connectButton.textContent = 'Reconnect';
@@ -263,7 +289,10 @@ function connect() {
 
 function teardown() {
     connection = undefined;
-    approvalState = 'pending';
+    // Keep denial visible after asbplayer closes the port. The cooldown outlasts the connection.
+    if (approvalState !== 'denied') {
+        approvalState = 'pending';
+    }
     stopPolling();
     setStatus();
 }
@@ -288,13 +317,17 @@ initializeButton.addEventListener('click', () => {
 
 getBoundMediaButton.addEventListener('click', () => void getBoundMedia());
 
-mineSubtitleButton.addEventListener('click', () => {
+mineSubtitleButton.addEventListener('click', async () => {
     log('Mining subtitle with sample fields...');
-    void sendRequest('mine-subtitle', {
+    const result = await sendRequest('mine-subtitle', {
         fields: { word: 'ねこ', sentence: 'ねこ' },
         postMineAction: PostMineAction.showAnkiDialog,
         ...(lastMedia !== undefined ? { mediaId: lastMedia.id } : {}),
     });
+
+    if (result !== undefined) {
+        log(`mine-subtitle published: ${result.published}`);
+    }
 });
 
 seekButton.addEventListener('click', () => {
@@ -319,7 +352,44 @@ getSubtitlesButton.addEventListener('click', async () => {
         return;
     }
 
-    await sendRequest('get-subtitles', { mediaId: lastMedia.id });
+    const result = await sendRequest('get-subtitles', { mediaId: lastMedia.id });
+
+    if (result === undefined) {
+        return;
+    }
+
+    const cues = result.subtitles;
+    log(`Subtitles: ${cues.length} cue(s).`);
+
+    for (const cue of cues.slice(0, 5)) {
+        log(`[track ${cue.track}] ${cue.start}-${cue.end}ms ${cue.text}`);
+    }
+
+    if (cues.length > 5) {
+        log(`... and ${cues.length - 5} more.`);
+    }
+});
+
+getMiningHistoryButton.addEventListener('click', async () => {
+    const result = await sendRequest('get-mining-history', { limit: 10 });
+
+    if (result === undefined) {
+        return;
+    }
+
+    log(`Mining history: ${result.cards.length} card(s).`);
+
+    for (const card of result.cards) {
+        log(`${card.id} [track ${card.subtitle.track}] ${card.subtitle.text}`);
+    }
+});
+
+clientInfoButton.addEventListener('click', async () => {
+    const result = await sendRequest('client-info', {});
+
+    if (result !== undefined) {
+        log(`Protocols: ${result.protocols.join(', ')}`);
+    }
 });
 
 setStatus();

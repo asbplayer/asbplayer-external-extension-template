@@ -1,5 +1,9 @@
 node_modules/
 .output/
+.output-e2e/
 .wxt/
 .stats.html
 .DS_Store
+.cache/
+test-results/
+playwright-report/

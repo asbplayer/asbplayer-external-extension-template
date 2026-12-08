@@ -10,9 +10,9 @@ import type {
 } from './protocol';
 
 /**
- * Request/response correlation over an external connection port, by JSON-RPC `id`. Every request
- * is answered with a result or an error, so a timeout means the connection or asbplayer is not
- * responding -- not that the request is waiting for human approval.
+ * Correlates JSON-RPC responses to requests by `id`. asbplayer answers every request with a
+ * result or an error, so a timeout means asbplayer or the port is unresponsive. Pending approval
+ * does not hold a request open. Poll `approval-state` instead.
  */
 export class ExternalConnection {
     private readonly _port: chrome.runtime.Port;
@@ -58,7 +58,7 @@ export class ExternalConnection {
 
     /**
      * Sends a JSON-RPC request and correlates the response by id. Resolves `undefined` on timeout
-     * or disconnect; rejects if the post itself fails. Errors from asbplayer are returned as an
+     * or disconnect. Rejects if the post itself fails. Errors from asbplayer are returned as an
      * `error` response rather than thrown.
      */
     async request<M extends ExternalMethod>(
