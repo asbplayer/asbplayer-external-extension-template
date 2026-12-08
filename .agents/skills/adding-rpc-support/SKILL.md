@@ -11,7 +11,7 @@ Use this when asbplayer adds, changes, or removes an external API method.
 
 Read `external-api/openrpc.json` from the asbplayer release tag this repo tracks. Read the release notes for the version-added note. Do not use `main` to decide what is released. Do not add a method from an unreleased version unless the user asks.
 
-The tracked version is stated in `entrypoints/popup/protocol.ts` and `README.md`.
+The tracked version is stated in `entrypoints/popup/protocol.ts`.
 
 ## Workflow
 

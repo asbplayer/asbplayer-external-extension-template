@@ -45,27 +45,20 @@ pnpm dev       # start wxt hotswap server
 ## Testing
 
 Playwright tests run the built popup against a real asbplayer extension and exercise every button,
-including the real approval flow in asbplayer's popup. No Anki setup is required.
+including the real approval flow in asbplayer's popup.
 
 ```sh
 pnpm exec playwright install chromium   # once
 pnpm test:e2e
 ```
 
-By default the tests download the pinned asbplayer 1.24.0 CRX and cache it under
-`.cache/asbplayer`. Point them at a local build instead:
+By default the tests download a pinned asbplayer build and cache it under
+`.cache/asbplayer`. To point them at a local build instead:
 
 ```sh
 ASBPLAYER_CRX=/abs/path/asbplayer.crx pnpm test:e2e
 ASBPLAYER_EXTENSION_DIR=/abs/path/to/unpacked pnpm test:e2e
 ```
-
-Set `ASBPLAYER_CRX_SHA256` to verify a local CRX. Set `ASBPLAYER_POPUP_PATH` if a snapshot build
-renames the popup HTML. Tests build to `.output-e2e` so `.output` is left alone. They also turn off
-asbplayer's streaming recording and screenshot capture so mining is fast and deterministic.
-`E2E_TRACE=1` records traces for failures. The suite runs in CI on Linux and macOS.
-
-Behavior changes in asbplayer will fail these tests. Update the tests when the change is intended.
 
 ## Licensing
 

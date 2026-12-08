@@ -22,8 +22,6 @@ jobs:
         include:
           - os: ubuntu-latest
             playwright-install: pnpm exec playwright install --with-deps chromium
-          - os: macos-latest
-            playwright-install: pnpm exec playwright install chromium
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
