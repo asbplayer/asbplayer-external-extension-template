@@ -31,8 +31,6 @@ A connection is obtained using `browser.runtime.connect(<asbplayer extension ID>
 The [guide](https://docs.asbplayer.dev/docs/guides/external-extensions) covers initialization and approval.
 The [reference](https://docs.asbplayer.dev/docs/reference/external-api) lists the commands.
 
-This copy of the protocol tracks asbplayer 1.24. `get-playback-state`, added in 1.25, is not part of the sample.
-
 ## Building
 
 ```sh
@@ -44,18 +42,13 @@ pnpm dev       # start wxt hotswap server
 
 ## Testing
 
-Playwright tests run the built popup against a real asbplayer extension and exercise every button,
-including the real approval flow in asbplayer's popup.
-
 ```sh
-pnpm exec playwright install chromium   # once
+pnpm exec playwright install chromium
+
+# Run against repo-pinned asbplayer build
 pnpm test:e2e
-```
 
-By default the tests download a pinned asbplayer build and cache it under
-`.cache/asbplayer`. To point them at a local build instead:
-
-```sh
+# Point tests at local asbplayer extension build
 ASBPLAYER_CRX=/abs/path/asbplayer.crx pnpm test:e2e
 ASBPLAYER_EXTENSION_DIR=/abs/path/to/unpacked pnpm test:e2e
 ```
